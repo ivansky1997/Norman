@@ -1,0 +1,194 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner-isolated user profile and callsign preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "callsign": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Authorized member-readable avatar, display name, callsign, and app-level online presence (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "callsign": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "appOnline": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "callsign", "photoUrl", "appOnline", "lastSeenAt", "updatedAt"]
+    },
+    "RoomDirectoryEntry": {
+      "title": "RoomDirectoryEntry",
+      "description": "Discoverable active room metadata across devices (zero passwords, zero member PII, zero GPS).",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "joinCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "closed"] },
+        "voiceMode": { "type": "string", "enum": ["ptt", "open"] },
+        "memberUids": { "type": "array" },
+        "memberCount": { "type": "integer" },
+        "passwordProtected": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "ownerId", "name", "joinCode", "status", "voiceMode", "memberUids", "memberCount", "passwordProtected", "createdAt", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Isolated real-time voice communication and GIS tracking room.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "joinCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "closed"] },
+        "voiceMode": { "type": "string", "enum": ["ptt", "open"] },
+        "passwordProtected": { "type": "boolean" },
+        "activeSpeakerUid": { "type": "string" },
+        "activeSpeakerName": { "type": "string" },
+        "activeSpeakerPhotoUrl": { "type": "string" },
+        "speakerAcquiredAt": { "type": "string", "format": "date-time" },
+        "memberUids": { "type": "array" },
+        "memberCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "joinCode", "status", "voiceMode", "passwordProtected", "activeSpeakerUid", "activeSpeakerName", "activeSpeakerPhotoUrl", "memberUids", "memberCount", "createdAt", "updatedAt"]
+    },
+    "RoomSecret": {
+      "title": "RoomSecret",
+      "description": "Write-only/owner-only SHA-256 room password proof hash (never stores plaintext password).",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "proofHash": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "ownerId", "proofHash", "createdAt"]
+    },
+    "JoinAttempt": {
+      "title": "JoinAttempt",
+      "description": "Private unreadable per-user password proof document checked atomically inside security rules during join.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "proofHash": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "proofHash", "createdAt"]
+    },
+    "RoomInvite": {
+      "title": "RoomInvite",
+      "description": "Direct join-code lookup mapping an invite code to a room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "roomName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "closed"] },
+        "passwordProtected": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "roomName", "ownerId", "status", "passwordProtected", "createdAt", "updatedAt"]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "Authorized participant live presence, voice status, GIS location, and reaction record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "callsign": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["owner", "member"] },
+        "appOnline": { "type": "boolean" },
+        "inRoomOnline": { "type": "boolean" },
+        "lastHeartbeatAt": { "type": "string", "format": "date-time" },
+        "voiceStatus": { "type": "string", "enum": ["disconnected", "connecting", "connected", "reconnecting", "failed"] },
+        "networkQuality": { "type": "string", "enum": ["excellent", "good", "fair", "poor", "unknown"] },
+        "speaking": { "type": "boolean" },
+        "micMuted": { "type": "boolean" },
+        "micPermissionGranted": { "type": "boolean" },
+        "sharingLocation": { "type": "boolean" },
+        "hasLocation": { "type": "boolean" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "altitudeMeters": { "type": "number" },
+        "headingDeg": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "lastLocationAt": { "type": "string", "format": "date-time" },
+        "reactionEmoji": { "type": "string" },
+        "reactionUpdatedAt": { "type": "string", "format": "date-time" },
+        "memberUids": { "type": "array" },
+        "roomStatus": { "type": "string", "enum": ["active", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "roomId", "displayName", "callsign", "photoUrl", "role", "appOnline", "inRoomOnline", "lastHeartbeatAt", "voiceStatus", "networkQuality", "speaking", "micMuted", "micPermissionGranted", "sharingLocation", "hasLocation", "latitude", "longitude", "altitudeMeters", "headingDeg", "accuracyMeters", "reactionEmoji", "memberUids", "roomStatus", "createdAt", "updatedAt"]
+    },
+    "WebRtcSignal": {
+      "title": "WebRtcSignal",
+      "description": "Room-isolated peer-to-peer WebRTC signaling messages.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "type": { "type": "string", "enum": ["offer", "answer", "ice", "hangup"] },
+        "sdp": { "type": "string" },
+        "sdpMid": { "type": "string" },
+        "sdpMLineIndex": { "type": "integer" },
+        "candidate": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderUid", "targetUid", "type", "sessionId", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Room-isolated real-time chat message visible only to authorized room members.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderCallsign": { "type": "string" },
+        "senderPhotoUrl": { "type": "string" },
+        "text": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderUid", "senderName", "senderCallsign", "senderPhotoUrl", "text", "memberUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "UserProfile" }, "description": "Private owner profile." },
+    "/public_profiles/{userId}": { "schema": { "$ref": "PublicProfile" }, "description": "Synced avatar and app online state." },
+    "/room_directory/{roomId}": { "schema": { "$ref": "RoomDirectoryEntry" }, "description": "Cross-device discoverable active rooms." },
+    "/room_invites/{joinCode}": { "schema": { "$ref": "RoomInvite" }, "description": "Direct get-only join code lookup." },
+    "/rooms/{roomId}": { "schema": { "$ref": "Room" }, "description": "Isolated rooms visible to members." },
+    "/rooms/{roomId}/security/access": { "schema": { "$ref": "RoomSecret" }, "description": "Owner-only password proof hash." },
+    "/rooms/{roomId}/join_attempts/{attemptUid}": { "schema": { "$ref": "JoinAttempt" }, "description": "Unreadable password proof verified atomically by rules." },
+    "/rooms/{roomId}/members/{memberId}": { "schema": { "$ref": "RoomMember" }, "description": "Authorized participant voice, presence, GPS, and reactions." },
+    "/rooms/{roomId}/signals/{signalId}": { "schema": { "$ref": "WebRtcSignal" }, "description": "Isolated WebRTC signaling." },
+    "/rooms/{roomId}/messages/{messageId}": { "schema": { "$ref": "ChatMessage" }, "description": "Room-isolated real-time chat messages." }
+  }
+}

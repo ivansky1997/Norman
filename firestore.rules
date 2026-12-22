@@ -1,0 +1,637 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || isValidTimestamp(data[field]);
+    }
+
+    function isValidMemberUidsList(list) {
+      return list is list &&
+             list.size() >= 1 &&
+             list.size() <= 20 &&
+             list[0] is string;
+    }
+
+    function isValidSha256Hex(val) {
+      return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidUserProfile(data) {
+      return isValidId(data.userId) &&
+             isValidString(data.displayName, 1, 80) &&
+             isValidOptionalString(data, 'callsign', 24) &&
+             isValidOptionalString(data, 'photoUrl', 1024) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return isValidId(data.userId) &&
+             isValidString(data.displayName, 1, 80) &&
+             data.callsign is string && data.callsign.size() <= 24 &&
+             data.photoUrl is string && data.photoUrl.size() <= 1024 &&
+             data.appOnline is bool &&
+             isValidTimestamp(data.lastSeenAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomDirectory(data) {
+      return isValidId(data.roomId) &&
+             isValidId(data.ownerId) &&
+             isValidString(data.name, 2, 60) &&
+             data.joinCode is string && data.joinCode.matches('^[A-Z0-9]{6,12}$') &&
+             data.status in ['active', 'closed'] &&
+             data.voiceMode in ['ptt', 'open'] &&
+             isValidMemberUidsList(data.memberUids) &&
+             data.memberCount is int && data.memberCount >= 1 && data.memberCount <= 20 &&
+             data.memberCount == data.memberUids.size() &&
+             data.passwordProtected is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoom(data) {
+      return isValidId(data.ownerId) &&
+             isValidString(data.name, 2, 60) &&
+             data.joinCode is string && data.joinCode.matches('^[A-Z0-9]{6,12}$') &&
+             data.status in ['active', 'closed'] &&
+             data.voiceMode in ['ptt', 'open'] &&
+             data.passwordProtected is bool &&
+             data.activeSpeakerUid is string && data.activeSpeakerUid.size() <= 128 &&
+             data.activeSpeakerName is string && data.activeSpeakerName.size() <= 80 &&
+             data.activeSpeakerPhotoUrl is string && data.activeSpeakerPhotoUrl.size() <= 1024 &&
+             isValidOptionalTimestamp(data, 'speakerAcquiredAt') &&
+             isValidMemberUidsList(data.memberUids) &&
+             data.memberCount is int && data.memberCount >= 1 && data.memberCount <= 20 &&
+             data.memberCount == data.memberUids.size() &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomInvite(data) {
+      return isValidId(data.roomId) &&
+             isValidString(data.roomName, 2, 60) &&
+             isValidId(data.ownerId) &&
+             data.status in ['active', 'closed'] &&
+             data.passwordProtected is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomSecret(data) {
+      return isValidId(data.roomId) &&
+             isValidId(data.ownerId) &&
+             isValidSha256Hex(data.proofHash) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidJoinAttempt(data) {
+      return isValidId(data.userId) &&
+             isValidSha256Hex(data.proofHash) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidRoomMember(data) {
+      return isValidId(data.userId) &&
+             isValidId(data.roomId) &&
+             isValidString(data.displayName, 1, 80) &&
+             data.callsign is string && data.callsign.size() <= 24 &&
+             data.photoUrl is string && data.photoUrl.size() <= 1024 &&
+             data.role in ['owner', 'member'] &&
+             data.appOnline is bool &&
+             data.inRoomOnline is bool &&
+             isValidTimestamp(data.lastHeartbeatAt) &&
+             data.voiceStatus in ['disconnected', 'connecting', 'connected', 'reconnecting', 'failed'] &&
+             data.networkQuality in ['excellent', 'good', 'fair', 'poor', 'unknown'] &&
+             data.speaking is bool &&
+             data.micMuted is bool &&
+             data.micPermissionGranted is bool &&
+             data.sharingLocation is bool &&
+             data.hasLocation is bool &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.altitudeMeters is number && data.altitudeMeters >= -1000.0 && data.altitudeMeters <= 100000.0 &&
+             data.headingDeg is number && data.headingDeg >= -360.0 && data.headingDeg <= 360.0 &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 100000.0 &&
+             isValidOptionalTimestamp(data, 'lastLocationAt') &&
+             data.reactionEmoji is string && data.reactionEmoji.size() <= 16 &&
+             isValidOptionalTimestamp(data, 'reactionUpdatedAt') &&
+             isValidMemberUidsList(data.memberUids) &&
+             data.roomStatus in ['active', 'closed'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSignal(data) {
+      return isValidId(data.roomId) &&
+             isValidId(data.senderUid) &&
+             isValidId(data.targetUid) &&
+             data.senderUid != data.targetUid &&
+             data.type in ['offer', 'answer', 'ice', 'hangup'] &&
+             isValidOptionalString(data, 'sdp', 24000) &&
+             isValidOptionalString(data, 'sdpMid', 128) &&
+             (!('sdpMLineIndex' in data) || (data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 16)) &&
+             isValidOptionalString(data, 'candidate', 4096) &&
+             isValidString(data.sessionId, 1, 64) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidChatMessage(data) {
+      return isValidId(data.roomId) &&
+             isValidId(data.senderUid) &&
+             isValidString(data.senderName, 1, 80) &&
+             data.senderCallsign is string && data.senderCallsign.size() <= 24 &&
+             data.senderPhotoUrl is string && data.senderPhotoUrl.size() <= 1024 &&
+             isValidString(data.text, 1, 1000) &&
+             isValidMemberUidsList(data.memberUids) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function roomPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+
+    function roomSecretPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId)/security/access;
+    }
+
+    function joinAttemptPath(roomId, uid) {
+      return /databases/$(database)/documents/rooms/$(roomId)/join_attempts/$(uid);
+    }
+
+    // --- 1. USERS (Private owner-isolated profile) ---
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'callsign', 'photoUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'callsign', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 2. PUBLIC PROFILES (No PII, no bulk list scraping; avatar & app-online presence) ---
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'callsign', 'photoUrl', 'appOnline', 'lastSeenAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'callsign', 'photoUrl', 'appOnline', 'lastSeenAt', 'updatedAt']) &&
+                       isValidPublicProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidPublicProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'callsign', 'photoUrl', 'appOnline', 'lastSeenAt', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 3. ROOM DIRECTORY (Real-time cross-device discovery of active rooms; zero secrets/PII) ---
+    match /room_directory/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && resource.data.status == 'active';
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().keys().hasAll([
+                         'roomId', 'ownerId', 'name', 'joinCode', 'status',
+                         'voiceMode', 'memberUids', 'memberCount', 'passwordProtected', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'roomId', 'ownerId', 'name', 'joinCode', 'status',
+                         'voiceMode', 'memberUids', 'memberCount', 'passwordProtected', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRoomDirectory(incoming()) &&
+                       incoming().roomId == roomId &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().status == 'active' &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().memberCount == 1;
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoomDirectory(incoming()) &&
+                       incoming().roomId == existing().roomId &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().joinCode == existing().joinCode &&
+                       incoming().passwordProtected == existing().passwordProtected &&
+                       incoming().createdAt == existing().createdAt &&
+                       existsAfter(roomPath(roomId)) &&
+                       incoming().memberUids == getAfter(roomPath(roomId)).data.memberUids &&
+                       incoming().memberCount == getAfter(roomPath(roomId)).data.memberCount &&
+                       incoming().status == getAfter(roomPath(roomId)).data.status &&
+                       incoming().voiceMode == getAfter(roomPath(roomId)).data.voiceMode && (
+                         // Owner edits / closes room
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'voiceMode', 'status', 'memberUids', 'memberCount', 'updatedAt'])
+                         ) ||
+                         // Joining/leaving member syncs memberUids & memberCount atomically with parent room
+                         (
+                           (request.auth.uid in incoming().memberUids || request.auth.uid in existing().memberUids) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberCount', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- 4. ROOM INVITES (Direct lookup by exact joinCode; listing blocked) ---
+    match /room_invites/{joinCode} {
+      allow get: if isSignedIn() && joinCode.matches('^[A-Z0-9]{6,12}$');
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       joinCode.matches('^[A-Z0-9]{6,12}$') &&
+                       incoming().keys().hasAll(['roomId', 'roomName', 'ownerId', 'status', 'passwordProtected', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['roomId', 'roomName', 'ownerId', 'status', 'passwordProtected', 'createdAt', 'updatedAt']) &&
+                       isValidRoomInvite(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().status == 'active';
+
+      allow update: if isSignedIn() &&
+                       joinCode.matches('^[A-Z0-9]{6,12}$') &&
+                       isValidRoomInvite(incoming()) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().roomId == existing().roomId &&
+                       incoming().passwordProtected == existing().passwordProtected &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status == 'active' &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['roomName', 'status', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       joinCode.matches('^[A-Z0-9]{6,12}$') &&
+                       existing().ownerId == request.auth.uid;
+    }
+
+    // --- 5. ROOMS (Strict member isolation, backend password check, PTT arbitration, close lock) ---
+    match /rooms/{roomId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow get: if isSignedIn() && isValidId(roomId) && (
+        request.auth.uid in resource.data.memberUids ||
+        request.auth.uid == resource.data.ownerId
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'name', 'joinCode', 'status', 'voiceMode', 'passwordProtected',
+                         'activeSpeakerUid', 'activeSpeakerName', 'activeSpeakerPhotoUrl',
+                         'memberUids', 'memberCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'name', 'joinCode', 'status', 'voiceMode', 'passwordProtected',
+                         'activeSpeakerUid', 'activeSpeakerName', 'activeSpeakerPhotoUrl',
+                         'speakerAcquiredAt', 'memberUids', 'memberCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRoom(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().status == 'active' &&
+                       incoming().activeSpeakerUid == '' &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().memberCount == 1;
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       existing().status == 'active' &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().joinCode == existing().joinCode &&
+                       incoming().passwordProtected == existing().passwordProtected &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Authorized join using active invite + backend password proof check
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberCount', 'updatedAt']) &&
+                           exists(/databases/$(database)/documents/room_invites/$(existing().joinCode)) &&
+                           get(/databases/$(database)/documents/room_invites/$(existing().joinCode)).data.roomId == roomId &&
+                           get(/databases/$(database)/documents/room_invites/$(existing().joinCode)).data.status == 'active' &&
+                           (
+                             !existing().passwordProtected ||
+                             (
+                               existsAfter(joinAttemptPath(roomId, request.auth.uid)) &&
+                               exists(roomSecretPath(roomId)) &&
+                               getAfter(joinAttemptPath(roomId, request.auth.uid)).data.proofHash ==
+                                 get(roomSecretPath(roomId)).data.proofHash
+                             )
+                           )
+                         ) ||
+                         // Action 2: Non-owner member leaves room (and clears speaker lock if held)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           request.auth.uid != existing().ownerId &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           (
+                             (existing().activeSpeakerUid != request.auth.uid &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberCount', 'updatedAt'])) ||
+                             (existing().activeSpeakerUid == request.auth.uid &&
+                               incoming().activeSpeakerUid == '' &&
+                               incoming().activeSpeakerName == '' &&
+                               incoming().activeSpeakerPhotoUrl == '' &&
+                               incoming().diff(existing()).affectedKeys().hasOnly([
+                                 'memberUids', 'memberCount', 'activeSpeakerUid',
+                                 'activeSpeakerName', 'activeSpeakerPhotoUrl', 'speakerAcquiredAt', 'updatedAt'
+                               ]))
+                           )
+                         ) ||
+                         // Action 3: PTT Acquire speaker floor (atomic speaker arbitration)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().activeSpeakerUid == request.auth.uid &&
+                           (
+                             existing().activeSpeakerUid == '' ||
+                             existing().activeSpeakerUid == request.auth.uid ||
+                             ('speakerAcquiredAt' in existing() &&
+                              request.time > existing().speakerAcquiredAt + duration.value(15, 's'))
+                           ) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'activeSpeakerUid', 'activeSpeakerName', 'activeSpeakerPhotoUrl',
+                             'speakerAcquiredAt', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 4: PTT Release speaker floor (current holder or room owner)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           (existing().activeSpeakerUid == request.auth.uid || existing().ownerId == request.auth.uid) &&
+                           incoming().activeSpeakerUid == '' &&
+                           incoming().activeSpeakerName == '' &&
+                           incoming().activeSpeakerPhotoUrl == '' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'activeSpeakerUid', 'activeSpeakerName', 'activeSpeakerPhotoUrl',
+                             'speakerAcquiredAt', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 5: Owner changes voice mode or room name
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           incoming().status == 'active' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'voiceMode', 'updatedAt'])
+                         ) ||
+                         // Action 6: Owner closes room (terminal state lock)
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           incoming().status == 'closed' &&
+                           incoming().activeSpeakerUid == '' &&
+                           incoming().activeSpeakerName == '' &&
+                           incoming().activeSpeakerPhotoUrl == '' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'activeSpeakerUid', 'activeSpeakerName',
+                             'activeSpeakerPhotoUrl', 'speakerAcquiredAt', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().ownerId == request.auth.uid;
+
+      // --- 5A. ROOM PASSWORD HASH (Owner-only read; never exposed to non-owners) ---
+      match /security/{docId} {
+        allow get: if isSignedIn() && isValidId(roomId) && docId == 'access' && existing().ownerId == request.auth.uid;
+        allow list: if false;
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         docId == 'access' &&
+                         incoming().keys().hasAll(['roomId', 'ownerId', 'proofHash', 'createdAt']) &&
+                         incoming().keys().hasOnly(['roomId', 'ownerId', 'proofHash', 'createdAt']) &&
+                         isValidRoomSecret(incoming()) &&
+                         incoming().roomId == roomId &&
+                         incoming().ownerId == request.auth.uid;
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         docId == 'access' &&
+                         isValidRoomSecret(incoming()) &&
+                         existing().ownerId == request.auth.uid &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().roomId == existing().roomId &&
+                         incoming().createdAt == existing().createdAt;
+        allow delete: if isSignedIn() && isValidId(roomId) && docId == 'access' && existing().ownerId == request.auth.uid;
+      }
+
+      // --- 5B. PRIVATE JOIN ATTEMPTS (Strictly unreadable; checked atomically by join rule) ---
+      match /join_attempts/{attemptUid} {
+        allow get, list: if false;
+        allow create, update: if isSignedIn() &&
+                                 isValidId(roomId) &&
+                                 isValidId(attemptUid) &&
+                                 attemptUid == request.auth.uid &&
+                                 incoming().userId == request.auth.uid &&
+                                 incoming().keys().hasAll(['userId', 'proofHash', 'createdAt']) &&
+                                 incoming().keys().hasOnly(['userId', 'proofHash', 'createdAt']) &&
+                                 isValidJoinAttempt(incoming());
+        allow delete: if isSignedIn() && attemptUid == request.auth.uid;
+      }
+
+      // --- 5C. ROOM MEMBERS (Presence, voice state, GIS location & emoji reaction state) ---
+      match /members/{memberId} {
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow get: if isSignedIn() &&
+                      isValidId(roomId) &&
+                      isValidId(memberId) &&
+                      exists(roomPath(roomId)) &&
+                      request.auth.uid in get(roomPath(roomId)).data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(memberId) &&
+                         memberId == request.auth.uid &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().roomId == roomId &&
+                         incoming().keys().hasAll([
+                           'userId', 'roomId', 'displayName', 'callsign', 'photoUrl', 'role',
+                           'appOnline', 'inRoomOnline', 'lastHeartbeatAt',
+                           'voiceStatus', 'networkQuality', 'speaking', 'micMuted',
+                           'micPermissionGranted', 'sharingLocation', 'hasLocation',
+                           'latitude', 'longitude', 'altitudeMeters', 'headingDeg',
+                           'accuracyMeters', 'reactionEmoji', 'memberUids', 'roomStatus',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'roomId', 'displayName', 'callsign', 'photoUrl', 'role',
+                           'appOnline', 'inRoomOnline', 'lastHeartbeatAt',
+                           'voiceStatus', 'networkQuality', 'speaking', 'micMuted',
+                           'micPermissionGranted', 'sharingLocation', 'hasLocation',
+                           'latitude', 'longitude', 'altitudeMeters', 'headingDeg',
+                           'accuracyMeters', 'lastLocationAt', 'reactionEmoji', 'reactionUpdatedAt',
+                           'memberUids', 'roomStatus', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRoomMember(incoming()) &&
+                         incoming().roomStatus == 'active' &&
+                         existsAfter(roomPath(roomId)) &&
+                         getAfter(roomPath(roomId)).data.status == 'active' &&
+                         request.auth.uid in getAfter(roomPath(roomId)).data.memberUids &&
+                         incoming().memberUids == getAfter(roomPath(roomId)).data.memberUids &&
+                         (
+                           (incoming().role == 'owner' && getAfter(roomPath(roomId)).data.ownerId == request.auth.uid) ||
+                           (incoming().role == 'member' && getAfter(roomPath(roomId)).data.ownerId != request.auth.uid)
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(memberId) &&
+                         isValidRoomMember(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().roomId == existing().roomId &&
+                         incoming().role == existing().role &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action 1: Self updates own profile, presence heartbeat, voice status, GPS, or reaction
+                           (
+                             request.auth.uid == memberId &&
+                             exists(roomPath(roomId)) &&
+                             request.auth.uid in get(roomPath(roomId)).data.memberUids &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'displayName', 'callsign', 'photoUrl',
+                               'appOnline', 'inRoomOnline', 'lastHeartbeatAt',
+                               'voiceStatus', 'networkQuality', 'speaking', 'micMuted', 'micPermissionGranted',
+                               'sharingLocation', 'hasLocation', 'latitude', 'longitude',
+                               'altitudeMeters', 'headingDeg', 'accuracyMeters', 'lastLocationAt',
+                               'reactionEmoji', 'reactionUpdatedAt', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action 2: Authorized join/leave/close syncs denormalized memberUids & roomStatus
+                           (
+                             existsAfter(roomPath(roomId)) &&
+                             (
+                               request.auth.uid in getAfter(roomPath(roomId)).data.memberUids ||
+                               (exists(roomPath(roomId)) && request.auth.uid in get(roomPath(roomId)).data.memberUids)
+                             ) &&
+                             incoming().memberUids == getAfter(roomPath(roomId)).data.memberUids &&
+                             incoming().roomStatus == getAfter(roomPath(roomId)).data.status &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'memberUids', 'roomStatus', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(memberId) && (
+                           request.auth.uid == memberId ||
+                           (exists(roomPath(roomId)) && get(roomPath(roomId)).data.ownerId == request.auth.uid)
+                         );
+      }
+
+      // --- 5D. WEBRTC SIGNALS (Strictly isolated per room & addressed pair) ---
+      match /signals/{signalId} {
+        allow list: if isSignedIn() && resource.data.targetUid == request.auth.uid;
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(signalId) && (
+          resource.data.targetUid == request.auth.uid ||
+          resource.data.senderUid == request.auth.uid
+        );
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(signalId) &&
+                         incoming().keys().hasAll(['roomId', 'senderUid', 'targetUid', 'type', 'sessionId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['roomId', 'senderUid', 'targetUid', 'type', 'sdp', 'sdpMid', 'sdpMLineIndex', 'candidate', 'sessionId', 'createdAt']) &&
+                         isValidSignal(incoming()) &&
+                         incoming().roomId == roomId &&
+                         incoming().senderUid == request.auth.uid &&
+                         exists(roomPath(roomId)) &&
+                         get(roomPath(roomId)).data.status == 'active' &&
+                         request.auth.uid in get(roomPath(roomId)).data.memberUids &&
+                         incoming().targetUid in get(roomPath(roomId)).data.memberUids;
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(signalId) && (
+          resource.data.targetUid == request.auth.uid ||
+          resource.data.senderUid == request.auth.uid
+        );
+      }
+
+      // --- 5E. ROOM CHAT MESSAGES (Strictly isolated per room; immutable; memberUids-scoped list) ---
+      match /messages/{messageId} {
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(messageId) &&
+                      request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll([
+                           'roomId', 'senderUid', 'senderName', 'senderCallsign',
+                           'senderPhotoUrl', 'text', 'memberUids', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'roomId', 'senderUid', 'senderName', 'senderCallsign',
+                           'senderPhotoUrl', 'text', 'memberUids', 'createdAt'
+                         ]) &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().roomId == roomId &&
+                         incoming().senderUid == request.auth.uid &&
+                         exists(roomPath(roomId)) &&
+                         get(roomPath(roomId)).data.status == 'active' &&
+                         request.auth.uid in get(roomPath(roomId)).data.memberUids &&
+                         incoming().memberUids == get(roomPath(roomId)).data.memberUids;
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(messageId) && (
+          resource.data.senderUid == request.auth.uid ||
+          (exists(roomPath(roomId)) && get(roomPath(roomId)).data.ownerId == request.auth.uid)
+        );
+      }
+    }
+  }
+}

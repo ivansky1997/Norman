@@ -1,0 +1,6 @@
+{
+  "name": "ROOMLY",
+  "description": "Real-time team voice communication with WebRTC, push-to-talk, open voice mode, and an interactive MapLibre GIS Center with four map layers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

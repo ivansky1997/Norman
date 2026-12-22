@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">ROOMLY</string>
+    <string name="tagline">Live Voice &amp; Tactical GIS Comms</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="rooms_title">Active Rooms</string>
+    <string name="create_room">Create Room</string>
+    <string name="join_room">Join with Code</string>
+    <string name="map_layers">MAP LAYERS</string>
+    <string name="layer_dark_tactical">Dark Tactical</string>
+    <string name="layer_topographic">Topographic</string>
+    <string name="layer_satellite">Satellite</string>
+    <string name="layer_street">Street</string>
+    <string name="mode_ptt">Push-to-Talk</string>
+    <string name="mode_open_voice">Open Voice</string>
+    <string name="hold_to_talk">HOLD TO TALK</string>
+    <string name="transmitting">TRANSMITTING</string>
+    <string name="channel_busy">CHANNEL BUSY</string>
+    <string name="mic_permission_required">Microphone permission is required for live voice transmission.</string>
+    <string name="location_permission_required">Location permission enables live coordinate sharing on the GIS map.</string>
+</resources>
