@@ -28,8 +28,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -153,7 +153,7 @@ fun AuthScreen(
                         .background(MaterialTheme.colorScheme.primary)
                 )
                 Text(
-                    text = "LIVE WEBRTC & GIS READY",
+                    text = "LIVE CHAT & GIS READY",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -173,7 +173,7 @@ fun AuthScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Isolated team rooms with real-time WebRTC voice, push-to-talk arbitration, and four live MapLibre GIS layers.",
+                        text = "Isolated team rooms with real-time chat, quick map reactions, and five free interactive GIS map layers.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -181,19 +181,19 @@ fun AuthScreen(
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CapabilityPill(
-                        icon = Icons.Outlined.Mic,
-                        title = "Bidirectional WebRTC Voice",
-                        detail = "Push-to-Talk & Open Voice with hardware echo cancellation"
+                        icon = Icons.Outlined.ChatBubbleOutline,
+                        title = "Real-Time Room Chat",
+                        detail = "Instant messaging, quick reactions & place sharing in every room"
                     )
                     CapabilityPill(
                         icon = Icons.Outlined.Layers,
-                        title = "4 Interactive Map Layers",
-                        detail = "Dark Tactical, Topographic, Satellite & Street in MapLibre"
+                        title = "5 Interactive Map Layers",
+                        detail = "Dark Tactical, Classic, Street & 3D, Topo & Satellite with free POIs"
                     )
                     CapabilityPill(
                         icon = Icons.Outlined.Shield,
                         title = "Strict Room Isolation",
-                        detail = "Authenticated rooms with zero cross-room audio bleed"
+                        detail = "Authenticated rooms with private member-only chat & maps"
                     )
                 }
 
@@ -267,7 +267,7 @@ fun AuthScreen(
                 }
 
                 Text(
-                    text = "Microphone and location permissions are requested only when entering an active room.",
+                    text = "Location permission is requested only when sharing your position inside a room.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
                 )

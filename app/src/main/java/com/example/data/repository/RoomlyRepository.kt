@@ -13,11 +13,9 @@ import com.example.data.model.RoomDirectoryEntry
 import com.example.data.model.RoomInvite
 import com.example.data.model.RoomMember
 import com.example.data.model.RoomStatus
-import com.example.data.model.SignalType
 import com.example.data.model.UserProfile
 import com.example.data.model.VoiceConnectionStatus
 import com.example.data.model.VoiceMode
-import com.example.data.model.WebRtcSignal
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -472,29 +470,6 @@ class RoomlyRepository(
             handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
-    }
-
-    fun observeIncomingSignals(roomId: String, currentUserId: String): Flow<List<WebRtcSignal>> = flow {
-        val path = "rooms/$roomId/signals"
-        emitAll(
-            db.collection("rooms").document(roomId).collection("signals")
-                .whereEqualTo("targetUid", currentUserId)
-                .snapshots()
-                .map { snapshot ->
-                    snapshot.toObjects(WebRtcSignal::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                        .sortedBy { it.createdAt?.toDate()?.time ?: 0L }
-                }
-                .catch { error ->
-                    val fe = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (fe == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == currentUserId) {
-                        handleFirestoreError(fe ?: error, OperationType.LIST, path)
-                    }
-                    throw error
-                }
-        )
     }
 
     private suspend fun loadSelfProfileSnapshot(uid: String): Triple<String, String, String> {
@@ -1254,61 +1229,6 @@ class RoomlyRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
-            Result.failure(e)
-        }
-    }
-
-    suspend fun sendSignal(
-        roomId: String,
-        targetUid: String,
-        type: SignalType,
-        sessionId: String,
-        sdp: String? = null,
-        sdpMid: String? = null,
-        sdpMLineIndex: Int? = null,
-        candidate: String? = null
-    ): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Unauthenticated"))
-        val path = "rooms/$roomId/signals"
-        return try {
-            val payload = mapOf(
-                "roomId" to roomId,
-                "senderUid" to uid,
-                "targetUid" to targetUid,
-                "type" to type.raw,
-                "sessionId" to sessionId.take(64),
-                "sdp" to sdp?.take(24000),
-                "sdpMid" to sdpMid?.take(128),
-                "sdpMLineIndex" to sdpMLineIndex?.coerceIn(0, 16)?.toLong(),
-                "candidate" to candidate?.take(4096),
-                "createdAt" to FieldValue.serverTimestamp()
-            ).filterValues { it != null }
-            db.collection("rooms").document(roomId)
-                .collection("signals")
-                .add(payload)
-                .await()
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, path)
-            Result.failure(e)
-        }
-    }
-
-    suspend fun deleteSignal(roomId: String, signalId: String): Result<Unit> {
-        val path = "rooms/$roomId/signals/$signalId"
-        return try {
-            requireUserId()
-            db.collection("rooms").document(roomId)
-                .collection("signals").document(signalId)
-                .delete()
-                .await()
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }

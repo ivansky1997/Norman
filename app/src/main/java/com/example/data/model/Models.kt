@@ -59,24 +59,6 @@ enum class NetworkQuality(val raw: String, val label: String, val bars: Int) {
     }
 }
 
-enum class SignalType(val raw: String) {
-    OFFER("offer"),
-    ANSWER("answer"),
-    ICE("ice"),
-    HANGUP("hangup");
-
-    companion object {
-        fun fromRaw(raw: String?): SignalType =
-            entries.firstOrNull { it.raw.equals(raw, ignoreCase = true) } ?: ICE
-    }
-}
-
-enum class AudioRoute(val label: String) {
-    EARPIECE("Earpiece"),
-    SPEAKER("Speaker"),
-    BLUETOOTH("Bluetooth"),
-    WIRED("Headset")
-}
 
 enum class MapLayerStyle(
     val id: String,
@@ -307,32 +289,10 @@ data class RoomMember(
         return inRoomOnline && roomStatus == RoomStatus.ACTIVE.raw && PresenceEvaluator.isFresh(hbMs, nowMs)
     }
 
-    /** True only when device is online in-room AND WebRTC peer voice is live/connected. */
-    fun currentlyConnectedToVoice(nowMs: Long = System.currentTimeMillis()): Boolean {
-        return currentlyOnlineInRoom(nowMs) && parsedVoiceStatus == VoiceConnectionStatus.CONNECTED
-    }
-
     /** True only when user explicitly consented to sharing AND has a valid GPS fix. */
     fun currentlySharingLocation(): Boolean = sharingLocation && hasLocation
 }
 
-@Keep
-@IgnoreExtraProperties
-data class WebRtcSignal(
-    @DocumentId val id: String = "",
-    val roomId: String = "",
-    val senderUid: String = "",
-    val targetUid: String = "",
-    val type: String = SignalType.ICE.raw,
-    val sdp: String = "",
-    val sdpMid: String = "",
-    val sdpMLineIndex: Long = 0L,
-    val candidate: String = "",
-    val sessionId: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null
-) {
-    val parsedType: SignalType get() = SignalType.fromRaw(type)
-}
 
 @Keep
 @IgnoreExtraProperties
@@ -354,12 +314,4 @@ data class GpsLocation(
     val altitudeMeters: Double,
     val headingDeg: Double,
     val accuracyMeters: Double
-)
-
-data class PeerVoiceState(
-    val uid: String,
-    val connectionStatus: VoiceConnectionStatus,
-    val networkQuality: NetworkQuality,
-    val rttMs: Int? = null,
-    val audioLevel: Float = 0f
 )

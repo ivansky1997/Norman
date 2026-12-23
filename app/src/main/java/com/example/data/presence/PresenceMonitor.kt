@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Monitors real Android network connectivity changes so ROOMLY immediately reflects
- * offline transitions and triggers presence + WebRTC reconnection on restore.
+ * offline transitions and triggers presence + room sync on restore.
  */
 class NetworkMonitor(context: Context) {
     private val connectivityManager =
